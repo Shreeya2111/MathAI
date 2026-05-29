@@ -2,12 +2,53 @@ from typing import Optional
 
 from app.services.gemma_service import gemma_service
 from app.services.json_service import extract_json_from_text
+from app.services.verified_math_service import repair_result_with_verified_solver
 from app.services.prompt_service import (
     extraction_prompt,
     solve_prompt,
     check_solution_prompt,
     practice_prompt,
+    full_image_analysis_prompt,
 )
+
+import re
+
+
+def normalize_final_answer(result: dict) -> dict:
+    """
+    Fixes cases where the model writes one final answer in final_answer
+    and a different one inside the last solution step.
+    """
+
+    steps = result.get("step_by_step_solution", [])
+
+    if not isinstance(steps, list):
+        return result
+
+    cleaned_steps = []
+    final_answer_from_steps = None
+
+    for step in steps:
+        step_text = str(step).strip()
+
+        match = re.search(
+            r"final\s+answer\s*[:\-]\s*(.+)",
+            step_text,
+            flags=re.IGNORECASE | re.DOTALL
+        )
+
+        if match:
+            final_answer_from_steps = match.group(1).strip()
+            continue
+
+        cleaned_steps.append(step_text)
+
+    if final_answer_from_steps:
+        result["final_answer"] = final_answer_from_steps
+
+    result["step_by_step_solution"] = cleaned_steps
+
+    return result
 
 
 class MathTutorService:
@@ -48,30 +89,19 @@ class MathTutorService:
         student_solution: Optional[str] = None,
         number_of_questions: int = 3
     ) -> dict:
-        extraction = self.extract_problem_from_image(image_path)
-        problem = extraction["extracted_problem"]
-
-        solution = self.solve_problem(problem)
-
-        mistake_analysis = None
-        if student_solution:
-            mistake_analysis = self.check_student_solution(
-                problem=problem,
-                student_solution=student_solution
-            )
-
-        practice = self.generate_practice_questions(
-            problem=problem,
+        prompt = full_image_analysis_prompt(
+            student_solution=student_solution,
             number_of_questions=number_of_questions
         )
 
-        return {
-            "extracted_problem": problem,
-            "final_answer": solution["final_answer"],
-            "step_by_step_solution": solution["step_by_step_solution"],
-            "mistake_analysis": mistake_analysis,
-            "practice_questions": practice["practice_questions"]
-        }
+        model_response = gemma_service.generate(
+            prompt=prompt,
+            image_path=image_path
+        )
 
+        result = extract_json_from_text(model_response)
+        result = repair_result_with_verified_solver(result)
 
+        return result
+    
 math_tutor_service = MathTutorService()

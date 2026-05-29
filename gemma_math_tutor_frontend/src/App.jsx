@@ -99,7 +99,7 @@ function App() {
                 onClick={handleAnalyze}
                 disabled={isLoading}
               >
-                {isLoading ? "Analyzing..." : "Analyze Problem"}
+                {isLoading ? "Using AI..." : "Extract & Solve with AI"}
               </button>
 
               <button

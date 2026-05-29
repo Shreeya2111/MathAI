@@ -1,0 +1,11 @@
+{
+  "model": "google/gemma-4-26b-a4b-it-maas",
+  "stream": false,
+  "max_tokens": 512,
+  "messages": [
+    {
+      "role": "user",
+      "content": "Solve 2x + 5 = 15. Return only the final answer."
+    }
+  ]
+}

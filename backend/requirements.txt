@@ -1,13 +1,10 @@
 fastapi
-uvicorn
+uvicorn[standard]
 python-multipart
 pydantic
 pydantic-settings
 python-dotenv
-Pillow
-
-# Needed only when we switch from mock mode to real local Gemma inference
-torch
-torchvision
-transformers
-accelerate
+requests
+google-auth
+google-genai
+sympy
